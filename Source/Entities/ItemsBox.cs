@@ -57,6 +57,35 @@ public class ItemsBox : Entity
         }
     }
 
+    public static Entity hovering;
+    public override void Update()
+    {
+        MouseController controller = Scene.Tracker.GetEntity<MouseController>();
+        if (controller == null)
+            return;
+
+        bool hoveringAny = false;
+        for (int i = 0; i < options.Length; i++)
+        {
+            KeyValuePair<int, Entity> entityInfo = options[i];
+
+            if (entityInfo.Value == null || !entityInfo.Value.Visible || !entityInfo.Value.CollidePoint(controller.ToWorldspace(controller.Position)))
+                continue;
+
+            hoveringAny = true;
+            if (hovering != entityInfo.Value)
+            {
+                Audio.Play("event:/game/general/assist_nonsolid_out", entityInfo.Value.Center);
+                hovering = entityInfo.Value;
+            }
+            break;
+        }
+        if (!hoveringAny)
+            hovering = null;
+
+        base.Update();
+    }
+
     public void Click(MouseController controller)
     {
         for (int i = 0; i < options.Length; i++)
