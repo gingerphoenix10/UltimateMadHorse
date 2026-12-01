@@ -55,15 +55,19 @@ public class UMHGoal : CNetTrigger
         {
             if (actor is Player player)
             {
-                if (!player.onGround)
-                    continue;
+                //if (!player.onGround)
+                //    continue;
                 player.StateMachine.State = 11;
                 player.StateMachine.Locked = true;
                 player.DummyAutoAnimate = false;
-                player.DummyGravity = false;
+                player.DummyGravity = true;
                 player.DummyFriction = false;
-                player.Speed = Vector2.Zero;
                 player.Sprite.Play("spin", false, false);
+                UMHManager manager = Scene.Tracker.GetEntity<UMHManager>();
+                if (manager != null)
+                    manager.localState = UMHManager.PlayState.Goal;
+
+
             } else if (actor is Ghost ghost)
             {
                 ghost.Sprite.Play("spin", false, false);

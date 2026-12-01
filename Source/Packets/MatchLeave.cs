@@ -20,6 +20,9 @@ public class MatchLeave
     public static void Receive(PlayerData playerInfo, MatchLeave msg)
     {
         if (UMHManager.players.Contains(playerInfo.ID))
+        {
             UMHManager.players.Remove(playerInfo.ID);
+            UMHManager.remoteStates.Remove(playerInfo.ID);
+        }
     }
 }

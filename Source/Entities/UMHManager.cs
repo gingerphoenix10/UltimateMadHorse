@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 
 namespace Celeste.Mod.UMH.Entities;
 
+
 [CustomEntity("UMH/UMHManager")]
 [Tracked(false)]
 public class UMHManager : Entity
@@ -21,13 +22,20 @@ public class UMHManager : Entity
     public MouseController mouse;
     public ItemsBox box;
     public int PoolIndex = 0;
-    public bool dead = false;
+    public PlayState localState = PlayState.Alive;
+    public static Dictionary<uint, PlayState> remoteStates = new();
 
     public enum MatchStates
     {
         PickItems,
         EditMode,
         PlayMode
+    }
+    public enum PlayState
+    {
+        Alive,
+        Dead,
+        Goal
     }
     public MatchStates matchState = MatchStates.PickItems;
     public int roundNumber = 1;
@@ -60,15 +68,29 @@ public class UMHManager : Entity
         mouse.Visible = true;
     }
 
+    int spectatingIndex = 0;
     public override void Update()
     {
         if (matchID == -1)
             return;
-        foreach (Ghost ghost in Scene.Tracker.GetEntities<Ghost>())
+
+        var ghosts = Scene.Tracker.GetEntities<Ghost>().Cast<Ghost>().ToList();
+        foreach (Ghost ghost in ghosts)
         {
             if (!players.Contains(ghost.PlayerInfo.ID))
             {
                 ghost.RemoveSelf();
+                ghosts.Remove(ghost);
+            }
+        }
+
+        if (matchState == MatchStates.PlayMode && localState != PlayState.Alive)
+        {
+            var alive = ghosts.Where(t => remoteStates[t.PlayerInfo.ID] == PlayState.Alive).ToList();
+            if (alive.Count > 0)
+            {
+                spectatingIndex = spectatingIndex % alive.Count;
+                SceneAs<Level>().Camera.Position = get_camera(alive[spectatingIndex]);
             }
         }
         base.Update();
@@ -84,6 +106,7 @@ public class UMHManager : Entity
         base.Removed(scene);
         matchID = -1;
         players.Clear();
+        remoteStates.Clear();
         Console.WriteLine("Reset");
         CNetHelperModule.Send(new MatchLeave(), false);
     }
@@ -93,6 +116,7 @@ public class UMHManager : Entity
         base.SceneEnd(scene);
         matchID = -1;
         players.Clear();
+        remoteStates.Clear();
         CNetHelperModule.Send(new MatchLeave(), false);
     }
 
@@ -146,5 +170,41 @@ public class UMHManager : Entity
             matchState = MatchStates.PlayMode;
             mouse.SwitchToGameplay();
         }
+    }
+
+    public void ConfirmDeath(Player player)
+    {
+        player.Visible = false;
+        player.Active = false;
+        player.ForceCameraUpdate = false;
+    }
+
+    public static Vector2 get_camera(Ghost player)
+    {
+        Vector2 result = default(Vector2);
+        Vector2 vector = new Vector2(player.X - 160f, player.Y - 90f);
+
+        var level = player.SceneAs<Level>();
+        vector += new Vector2(level.CameraOffset.X, level.CameraOffset.Y);
+
+        if (true)
+        {
+            result.X = MathHelper.Clamp(vector.X, level.Bounds.Left, level.Bounds.Right - 320);
+            result.Y = MathHelper.Clamp(vector.Y, level.Bounds.Top, level.Bounds.Bottom - 180);
+        }
+        else
+        {
+            result = vector;
+        }
+
+        foreach (Entity entity in player.Scene.Tracker.GetEntities<Killbox>())
+        {
+            if (entity.Collidable && player.Top < entity.Bottom && player.Right > entity.Left && player.Left < entity.Right)
+            {
+                result.Y = Math.Min(result.Y, entity.Top - 180f);
+            }
+        }
+
+        return result;
     }
 }

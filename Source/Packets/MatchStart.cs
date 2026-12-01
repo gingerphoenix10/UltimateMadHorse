@@ -62,6 +62,7 @@ public class MatchStart
                 return;*/
             UMHManager.matchID = msg.matchID;
             UMHManager.players = new() { playerInfo.ID/*, clientModule.Context.Main*/ };
+            UMHManager.remoteStates = new() { { playerInfo.ID, UMHManager.PlayState.Alive } };
             Session ses = zone.SceneAs<Level>().Session;
             AreaData.Get(ses).DoScreenWipe(zone.Scene, false, () => {
                 ses.Level = zone.arenaName;

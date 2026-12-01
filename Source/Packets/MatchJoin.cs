@@ -36,6 +36,9 @@ public class MatchJoin
             return;
         }
         if (!UMHManager.players.Contains(playerInfo.ID))
+        {
             UMHManager.players.Add(playerInfo.ID);
+            UMHManager.remoteStates[playerInfo.ID] = UMHManager.PlayState.Alive;
+        }
     }
 }

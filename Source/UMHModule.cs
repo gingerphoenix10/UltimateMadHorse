@@ -21,14 +21,17 @@ using static Celeste.TrackSpinner;
 
 namespace Celeste.Mod.UMH;
 
-public class UMHModule : EverestModule {
+public class UMHModule : EverestModule
+{
     public static UMHModule Instance { get; private set; }
 
     public static string currentMap = "";
     public static string currentRoom = ""; // Since we're checking for a UCHManager as well, this should be good enough for ensuring we're in the same level, same room
-    public static Hook interactHook; // Since we're checking for a UCHManager as well, this should be good enough for ensuring we're in the same level, same room
+    public static Hook interactHook;
     public static Hook ghostHandleGraphicsHook;
     public static Hook ghostHandleDataHook;
+    public static Hook ghostUpdateHook;
+    public static Hook ghostHandleDeathHook;
 
     public static bool Invincible
     {
@@ -41,7 +44,8 @@ public class UMHModule : EverestModule {
         }
     }
 
-    public UMHModule() {
+    public UMHModule()
+    {
         Instance = this;
         Logger.SetLogLevel(nameof(UMHModule), LogLevel.Verbose);
     }
@@ -53,11 +57,14 @@ public class UMHModule : EverestModule {
         On.Celeste.Player.Render += On_Player_Render;
         On.Celeste.LevelLoader.StartLevel += On_StartLevel;
         On.Celeste.PlayerDeadBody.End += On_DieEnd;
-        On.Celeste.OuiTitleScreen.ctor += On_Start;
+        On.Celeste.Solid.GetPlayerRider += On_GetPlayerRider;
+        //On.Celeste.OuiTitleScreen.ctor += On_Start;
         //On.Monocle.EntityList.Render += On_EntityRender;
         interactHook = new(typeof(Ghost).GetMethod(nameof(Ghost.OnPlayer)), GetType().GetMethod(nameof(On_GhostInteract), BindingFlags.NonPublic | BindingFlags.Instance), this);
         ghostHandleGraphicsHook = new(typeof(CelesteNetMainComponent).GetMethod(nameof(CelesteNetMainComponent.Handle), new Type[] { typeof(CelesteNetConnection), typeof(DataPlayerGraphics) }), GetType().GetMethod(nameof(On_GhostHandleGraphics), BindingFlags.NonPublic | BindingFlags.Instance), this);
         ghostHandleDataHook = new(typeof(CelesteNetMainComponent).GetMethod(nameof(CelesteNetMainComponent.Handle), new Type[] { typeof(CelesteNetConnection), typeof(DataPlayerFrame) }), GetType().GetMethod(nameof(On_GhostHandleData), BindingFlags.NonPublic | BindingFlags.Instance), this);
+        ghostUpdateHook = new(typeof(Ghost).GetMethod(nameof(Ghost.Update)), GetType().GetMethod(nameof(On_GhostUpdate), BindingFlags.NonPublic | BindingFlags.Instance), this);
+        ghostHandleDeathHook = new(typeof(Ghost).GetMethod(nameof(Ghost.HandleDeath)), GetType().GetMethod(nameof(On_GhostHandleDeath), BindingFlags.NonPublic | BindingFlags.Instance), this);
         CNetHelperModule.RegisterType<ObjectPlace>(ObjectPlace.Receive);
         CNetHelperModule.RegisterType<MatchStart>(MatchStart.Receive);
         CNetHelperModule.RegisterType<MatchJoin>(MatchJoin.Receive);
@@ -95,7 +102,7 @@ public class UMHModule : EverestModule {
     private void On_GhostHandleData(Action<CelesteNetMainComponent, CelesteNetConnection, DataPlayerFrame> orig, CelesteNetMainComponent self, CelesteNetConnection con, DataPlayerFrame frame)
     {
         if (UMHManager.matchID != -1 && !UMHManager.players.Contains(frame.Player.ID))
-                return;
+            return;
 
         orig(self, con, frame);
     }
@@ -138,13 +145,16 @@ public class UMHModule : EverestModule {
 
     private static void Respawn()
     {
-       
+
     }
 
     private static PlayerDeadBody On_Death(On.Celeste.Player.orig_Die orig, Player self, Microsoft.Xna.Framework.Vector2 direction, bool evenIfInvincible, bool registerDeathInStats)
     {
         if (Invincible)
             return null;
+
+        if (self.dreamBlock != null)
+            self.DreamDashEnd(); // my ears have been saved
 
         var manager = self.Scene.Tracker.GetEntity<UMHManager>();
         if (manager != null)
@@ -153,6 +163,7 @@ public class UMHModule : EverestModule {
             {
                 FakeDeadBody body = new(self, Vector2.Zero);
                 self.Scene.Add(body);
+                self.Dead = true;
             }
             return null;
         }
@@ -209,19 +220,22 @@ public class UMHModule : EverestModule {
             }
 
             var manager = self.Scene.Tracker.GetEntity<UMHManager>();
-            if (manager != null && manager.dead)
+            if (manager != null && manager.localState == UMHManager.PlayState.Dead)
             {
                 self.Sprite.Color = Color.Red * 0.5f;
                 self.Hair.Alpha = 0.5f;
                 self.ForceCameraUpdate = true;
-                if (self.Top > ((float)self.SceneAs<Level>().Bounds.Bottom+4))
+                if (self.Top > ((float)self.SceneAs<Level>().Bounds.Bottom + 4))
                 {
-                    self.Visible = false;
-                    self.Active = false;
-                    self.ForceCameraUpdate = false;
+                    manager.ConfirmDeath(self); // ConfirmDeath disabled visible and active, so render no longer gets called after this
                     return;
                 }
+
             }
+            else self.Hair.Alpha = 1f; // I don't think there's anywhere in the game where this shouldn't be 1
+
+            Engine.Commands.Log($"Timer: {self.idleTimer}");
+            Console.WriteLine($"Timer: {self.idleTimer}");
 
             if (self.reflection.IsRendering && self.FlipInReflection)
             {
@@ -256,5 +270,37 @@ public class UMHModule : EverestModule {
         }
 
         self.Sprite.RenderPosition = renderPosition;
+    }
+    private static Player On_GetPlayerRider(On.Celeste.Solid.orig_GetPlayerRider orig, Solid self)
+    {
+        if (self.Scene.Tracker.GetEntity<FakeDeadBody>() != null)
+            return null;
+        return orig(self);
+    }
+
+    private void On_GhostUpdate(Action<Ghost> orig, Ghost self)
+    {
+        orig(self);
+
+        var manager = self.Scene.Tracker.GetEntity<UMHManager>();
+        if (manager != null)
+        {
+            self.Visible = (manager.matchState == UMHManager.MatchStates.PlayMode && !(self.Top > ((float)self.SceneAs<Level>().Bounds.Bottom + 4)));
+        }
+    }
+
+    private void On_GhostHandleDeath(Action<Ghost> orig, Ghost self)
+    {
+        var manager = self.Scene.Tracker.GetEntity<UMHManager>();
+        if (manager != null)
+        {
+            if (!UMHManager.remoteStates.TryGetValue(self.PlayerInfo.ID, out UMHManager.PlayState state) || state == UMHManager.PlayState.Alive)
+            {
+                orig(self);
+                UMHManager.remoteStates[self.PlayerInfo.ID] = UMHManager.PlayState.Dead;
+            }
+        }
+        else
+            orig(self);
     }
 }

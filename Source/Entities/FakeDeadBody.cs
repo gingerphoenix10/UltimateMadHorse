@@ -89,7 +89,11 @@ public class FakeDeadBody : Entity
     {
         var manager = Scene.Tracker.GetEntity<UMHManager>();
         if (manager != null)
-            manager.dead = true;
+        {
+            //player.ground
+            //Timer confirmTimer = new Timer(100);
+            manager.localState = UMHManager.PlayState.Dead;
+        }
         /*
          *      case 11:
                 case 12:
