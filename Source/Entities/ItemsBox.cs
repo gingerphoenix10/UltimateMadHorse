@@ -29,8 +29,9 @@ public class ItemsBox : Entity
         this.manager = manager;
         this.Collider = new Hitbox((int)(320 * 0.8f), (int)(180 * 0.8));
         this.Center = new Vector2(320 / 2, 180 / 2);
-        this.Depth = Depths.Top + 1;
+        this.Depth = Depths.Top + 2;
         MouseController.MouseClick += Click;
+        //nameof(Solid)
     }
 
     public override void Added(Scene scene)
@@ -80,8 +81,10 @@ public class ItemsBox : Entity
             }
             break;
         }
-        if (!hoveringAny)
+        if (!hoveringAny && hovering != null)
             hovering = null;
+
+        SceneAs<Level>().Camera.Position = Vector2.Zero;
 
         base.Update();
     }
@@ -104,7 +107,7 @@ public class ItemsBox : Entity
             }
             else controller.placement.HoldingIndex = entityInfo.Key;
             controller.localVisible = false;
-            CNetHelperModule.Send(new ObjectPick(i));
+            CNetHelperModule.Send(new ObjectPick(i, 0, false));
             entityInfo.Value.Visible = false;
             entityInfo.Value.RemoveSelf();
             CelesteNetClientContext context = CelesteNetClientModule.Instance.Context;
@@ -141,9 +144,14 @@ public class ItemsBox : Entity
         MouseController.MouseClick -= Click;
     }
 
+    const int hoverPadding = 3;
     public override void Render()
     {
+        SceneAs<Level>().Camera.Position = Vector2.Zero;
         base.Render();
         Draw.Rect(Position, Width, Height, Color.DarkRed * 0.5f);
+        if (hovering != null)
+        Draw.Rect(hovering.Left - hoverPadding, hovering.Top - hoverPadding, hovering.Width + hoverPadding*2, hovering.Height + hoverPadding*2, Color.White * 0.35f);
+        //nameof(SolidOnInvinciblePlayer)
     }
 }
