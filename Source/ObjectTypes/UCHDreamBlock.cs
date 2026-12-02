@@ -17,8 +17,15 @@ public class UCHDreamBlock : UCHObject
         this.width = width;
         this.height = height;
     }
-    public override Entity Create()
+    public override Entity Create(int Rotation, bool Flip)
     {
-        return new DreamBlock(Vector2.Zero, width*8, height*8, null, false, false);
+        var spawnWidth = width;
+        var spawnHeight = height;
+        if (Rotation == 1 || Rotation == 3)
+        {
+            spawnWidth = height;
+            spawnHeight = width;
+        }
+        return new DreamBlock(Vector2.Zero, spawnWidth*8, spawnHeight*8, null, false, false);
     }
 }

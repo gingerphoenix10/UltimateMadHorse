@@ -22,6 +22,8 @@ public class PlacementController : Entity
 {
     public Entity holding;
     private int _holdingIndex = -1;
+    public int Rotation = 0;
+    public bool Flipped = false;
     public int HoldingIndex
     {
         get => _holdingIndex;
@@ -29,24 +31,43 @@ public class PlacementController : Entity
         {
             if (value != _holdingIndex)
             {
-                if (holding != null)
-                {
-                    holding.RemoveSelf();
-                    holding = null;
-                }
-                if (value != -1)
-                {
-                    holding = Pools.pools[mouse.manager.PoolIndex][value].Create();
-                    if (Scene == null)
-                        Console.WriteLine("Bad 1");
-                    if (holding == null)
-                        Console.WriteLine("Bad 2");
-                    if (Scene != null && holding != null)
-                        Scene.Add(holding);
-                }
                 _holdingIndex = value;
+                ReloadObject();
             }
         }
+    }
+
+    public void ReloadObject()
+    {
+        if (holding != null)
+        {
+            holding.RemoveSelf();
+            holding = null;
+        }
+        if (_holdingIndex != -1)
+        {
+            holding = Pools.pools[mouse.manager.PoolIndex][_holdingIndex].Create(Rotation, Flipped);
+            if (Scene == null)
+                Console.WriteLine("Bad 1");
+            if (holding == null)
+                Console.WriteLine("Bad 2");
+            if (Scene != null && holding != null)
+                Scene.Add(holding);
+        }
+    }
+
+    public void Rotate(int dir = 1)
+    {
+        Rotation = (((Rotation+Math.Sign(dir)) % 4) + 4) % 4;
+        ReloadObject();
+        CNetHelperModule.Send(new ObjectPick(0, Rotation, Flipped));
+    }
+
+    public void Flip()
+    {
+        Flipped = !Flipped;
+        ReloadObject();
+        CNetHelperModule.Send(new ObjectPick(0, Rotation, Flipped));
     }
 
     public MouseController mouse;

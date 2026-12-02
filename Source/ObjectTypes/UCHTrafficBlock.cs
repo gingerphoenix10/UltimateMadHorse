@@ -27,9 +27,23 @@ public class UCHTrafficBlock : UCHObject
         this.offsetX = offsetX*8;
         this.offsetY = offsetY*8;
     }
-    public override Entity Create()
+    public override Entity Create(int Rotation, bool Flip)
     {
-        return new MoveableZipMover(UMHModule.currentMap, Vector2.Zero, width * 8, height * 8, new Vector2(offsetX, offsetY), ZipMover.Themes.Normal);
+        Rotation = ((Rotation % 4) + 4) % 4;
+        var usedWidth = (Rotation == 1 || Rotation == 3 ? height : width);
+        var usedHeight = (Rotation == 1 || Rotation == 3 ? width : height);
+        var usedOffsetX = Flip ? -offsetX : offsetX;
+
+        Console.WriteLine($"Creating at {Rotation} {Flip}");
+        Vector2 endOffset = new Vector2(usedOffsetX, offsetY);
+        if (Rotation == 1)
+            endOffset = new Vector2(-offsetY, usedOffsetX);
+        else if (Rotation == 2)
+            endOffset = new Vector2(-usedOffsetX, -offsetY);
+        else if (Rotation == 3)
+            endOffset = new Vector2(offsetY, -usedOffsetX);
+
+        return new MoveableZipMover(UMHModule.currentMap, Vector2.Zero, usedWidth * 8, usedHeight * 8, endOffset, ZipMover.Themes.Normal);
     }
 
     public override void MoveTo(Entity ent, Vector2 position)

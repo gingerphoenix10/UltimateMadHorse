@@ -16,29 +16,47 @@ namespace Celeste.Mod.UMH.Packets;
 
 public class ObjectPick
 {
-    public int setIndex { get; set; }
-
-    public ObjectPick(int setIndex) {
-        this.setIndex = setIndex;
+    public int boxIndex { get; set; }
+    public int Rotation { get; set; }
+    public bool Flip { get; set; }
+    public ObjectPick(int boxIndex, int Rotation, bool Flip) {
+        this.boxIndex = boxIndex;
+        this.Rotation = Rotation;
+        this.Flip = Flip;
     }
 
     public static void Receive(PlayerData playerInfo, ObjectPick msg)
     {
         if (!UMHManager.players.Contains(playerInfo.ID))
             return;
+
         UMHManager manager = Engine.Scene.Tracker.GetEntity<UMHManager>();
         if (manager == null)
             return;
+
+        if (manager.matchState == UMHManager.MatchStates.EditMode)
+        {
+            // Only apply rotation and flip
+            if (manager.mouse == null || !manager.mouse.remotePlacements.TryGetValue(playerInfo.ID, out PlacementController placement))
+                return;
+
+            var changed = (placement.Rotation != msg.Rotation || placement.Flipped != msg.Flip);
+            placement.Rotation = msg.Rotation;
+            placement.Flipped = msg.Flip;
+            placement.ReloadObject();
+            return;
+        }
+
         if (manager.mouse != null)
             manager.mouse.picked.Add(playerInfo.ID);
         manager.CheckForEditMode();
 
         if (manager.box == null) 
             return;
-        if (manager.box.options.Length >= msg.setIndex && manager.box.options[msg.setIndex].Value != null)
+        if (manager.box.options.Length >= msg.boxIndex && manager.box.options[msg.boxIndex].Value != null)
         {
-            manager.box.options[msg.setIndex].Value.Visible = false;
-            manager.box.options[msg.setIndex].Value.RemoveSelf();
+            manager.box.options[msg.boxIndex].Value.Visible = false;
+            manager.box.options[msg.boxIndex].Value.RemoveSelf();
 
             Ghost player = null;
             foreach (Ghost ghost in Engine.Scene.Tracker.GetEntities<Ghost>())
@@ -55,12 +73,14 @@ public class ObjectPick
             if (!manager.mouse.remotePlacements.ContainsKey(playerInfo.ID) || manager.mouse.remotePlacements[playerInfo.ID] == null)
             {
                 manager.mouse.remotePlacements[playerInfo.ID] = new PlacementController(manager.mouse);
-                manager.mouse.remotePlacements[playerInfo.ID].HoldingIndex = manager.box.options[msg.setIndex].Key;
+                manager.mouse.remotePlacements[playerInfo.ID].Rotation = msg.Rotation;
+                manager.mouse.remotePlacements[playerInfo.ID].Flipped = msg.Flip;
+                manager.mouse.remotePlacements[playerInfo.ID].HoldingIndex = manager.box.options[msg.boxIndex].Key;
                 manager.mouse.remotePlacements[playerInfo.ID].remote = player;
                 Engine.Scene.Add(manager.mouse.remotePlacements[playerInfo.ID]);
                 Engine.Scene.Add(manager.mouse.remotePlacements[playerInfo.ID].holding);
             }
-            else manager.mouse.remotePlacements[playerInfo.ID].HoldingIndex = manager.box.options[msg.setIndex].Key;
+            else manager.mouse.remotePlacements[playerInfo.ID].HoldingIndex = manager.box.options[msg.boxIndex].Key;
         }
     }
 }

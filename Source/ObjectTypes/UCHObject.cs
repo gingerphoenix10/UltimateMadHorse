@@ -10,7 +10,7 @@ namespace Celeste.Mod.UMH.ObjectTypes;
 
 public abstract class UCHObject
 {
-    public abstract Entity Create();
+    public abstract Entity Create(int Rotation = 0, bool Flip = false);
     public virtual void MoveTo(Entity ent, Vector2 position)
     {
         ent.Position = position;
