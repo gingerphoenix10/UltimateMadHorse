@@ -13,7 +13,8 @@ namespace Celeste.Mod.UMH
         {
             new UCHDreamBlock(),
             new UCHTrafficBlock(),
-            new UCHDreamBlock(8, 2)
+            new UCHDreamBlock(2, 4),
+            UCHSolidTiles.GirderL
         };
 
         public readonly static List<UCHObject[]> pools = new()
