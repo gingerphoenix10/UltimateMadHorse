@@ -88,7 +88,7 @@ public class FakeDeadBody : Entity
     public IEnumerator DeathRoutine()
     {
         var manager = Scene.Tracker.GetEntity<UMHManager>();
-        if (manager != null)
+        if (manager != null && manager.matchState == UMHManager.MatchStates.PlayMode)
         {
             //player.ground
             //Timer confirmTimer = new Timer(100);

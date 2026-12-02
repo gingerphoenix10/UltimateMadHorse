@@ -51,6 +51,10 @@ public class UMHGoal : CNetTrigger
     public override void Update()
     {
         base.Update();
+        UMHManager manager = Scene.Tracker.GetEntity<UMHManager>();
+        if (manager == null || manager.matchState != UMHManager.MatchStates.PlayMode)
+            return;
+
         foreach (Actor actor in playersInside)
         {
             if (actor is Player player)
@@ -63,14 +67,11 @@ public class UMHGoal : CNetTrigger
                 player.DummyGravity = true;
                 player.DummyFriction = false;
                 player.Sprite.Play("spin", false, false);
-                UMHManager manager = Scene.Tracker.GetEntity<UMHManager>();
-                if (manager != null)
-                    manager.localState = UMHManager.PlayState.Goal;
-
-
+                manager.localState = UMHManager.PlayState.Goal;
             } else if (actor is Ghost ghost)
             {
                 ghost.Sprite.Play("spin", false, false);
+                UMHManager.remoteStates[ghost.PlayerInfo.ID] = UMHManager.PlayState.Goal;
             }
         }
     }

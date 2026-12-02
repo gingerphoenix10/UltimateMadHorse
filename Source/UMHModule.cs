@@ -224,7 +224,6 @@ public class UMHModule : EverestModule
             {
                 self.Sprite.Color = Color.Red * 0.5f;
                 self.Hair.Alpha = 0.5f;
-                self.ForceCameraUpdate = true;
                 if (self.Top > ((float)self.SceneAs<Level>().Bounds.Bottom + 4))
                 {
                     manager.ConfirmDeath(self); // ConfirmDeath disabled visible and active, so render no longer gets called after this
@@ -233,9 +232,6 @@ public class UMHModule : EverestModule
 
             }
             else self.Hair.Alpha = 1f; // I don't think there's anywhere in the game where this shouldn't be 1
-
-            Engine.Commands.Log($"Timer: {self.idleTimer}");
-            Console.WriteLine($"Timer: {self.idleTimer}");
 
             if (self.reflection.IsRendering && self.FlipInReflection)
             {
@@ -292,7 +288,7 @@ public class UMHModule : EverestModule
     private void On_GhostHandleDeath(Action<Ghost> orig, Ghost self)
     {
         var manager = self.Scene.Tracker.GetEntity<UMHManager>();
-        if (manager != null)
+        if (manager != null && manager.matchState == UMHManager.MatchStates.PlayMode)
         {
             if (!UMHManager.remoteStates.TryGetValue(self.PlayerInfo.ID, out UMHManager.PlayState state) || state == UMHManager.PlayState.Alive)
             {

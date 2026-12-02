@@ -56,16 +56,13 @@ public class UMHManager : Entity
     {
         mouse = new(this);
         mouse.Visible = false;
-
     }
 
-    public override async void Added(Scene scene)
+    public override void Added(Scene scene)
     {
         scene.Add(mouse);
         base.Added(scene);
-        await Task.Delay(1000);
-        scene.Add(box = new ItemsBox(this));
-        mouse.Visible = true;
+        SwitchToPickMode();
     }
 
     int spectatingIndex = 0;
@@ -73,6 +70,7 @@ public class UMHManager : Entity
     {
         if (matchID == -1)
             return;
+
 
         var ghosts = Scene.Tracker.GetEntities<Ghost>().Cast<Ghost>().ToList();
         foreach (Ghost ghost in ghosts)
@@ -91,6 +89,11 @@ public class UMHManager : Entity
             {
                 spectatingIndex = spectatingIndex % alive.Count;
                 SceneAs<Level>().Camera.Position = get_camera(alive[spectatingIndex]);
+            }
+            else
+            {
+                Console.WriteLine("Switch to Pick Mode");
+                SwitchToPickMode();
             }
         }
         base.Update();
@@ -167,9 +170,33 @@ public class UMHManager : Entity
         if (mouse.placed.Count == players.Count && !mouse.localVisible)
         {
             mouse.picked.Clear();
+            mouse.placed.Clear();
             matchState = MatchStates.PlayMode;
+            localState = PlayState.Alive;
+            foreach (KeyValuePair<uint, PlayState> playerState in remoteStates)
+                remoteStates[playerState.Key] = PlayState.Alive;
             mouse.SwitchToGameplay();
         }
+    }
+
+    public async void SwitchToPickMode()
+    {
+        matchState = MatchStates.PickItems;
+        foreach (KeyValuePair<uint, PlayState> playerState in remoteStates)
+            remoteStates[playerState.Key] = PlayState.Alive;
+        Player plr = Scene.Tracker.GetEntity<Player>();
+        if (plr != null)
+            plr.Dead = false;
+        await Task.Delay(1000);
+        mouse.picked.Clear();
+        mouse.placed.Clear();
+        localState = PlayState.Alive;
+        roundNumber++;
+        Scene.Tracker.GetEntities<FakeDeadBody>().ForEach(fdb => fdb.RemoveSelf());
+        Scene.Add(box = new ItemsBox(this));
+        mouse.localVisible = true;
+        mouse.Visible = true;
+        mouse.Active = true;
     }
 
     public void ConfirmDeath(Player player)
