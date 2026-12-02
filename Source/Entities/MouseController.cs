@@ -1,6 +1,7 @@
 ﻿using Celeste.Mod.CelesteNet.Client.Entities;
 using Celeste.Mod.Entities;
 using Celeste.Mod.UMH.ObjectTypes;
+using FMOD;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -66,6 +67,8 @@ public class MouseController : Entity
     {
         base.Render();
 
+
+
         if (localVisible)
             birb.DrawCentered(Position, Color.White, 1f);
 
@@ -83,6 +86,7 @@ public class MouseController : Entity
     }
 
     bool wasClicking = false;
+    public const int scrollSize = 200;
     public override void Update()
     {
         Player plr = Engine.Scene.Tracker.GetEntity<Player>();
@@ -93,9 +97,11 @@ public class MouseController : Entity
         if (plr != null)
         {
             plr.Position = ToWorldspace(Position);
+            plr.StateMachine.Locked = false;
             plr.StateMachine.State = Player.StIntroMoonJump;
             plr.StateMachine.Locked = true;
             plr.level.CanRetry = false;
+            plr.ForceCameraUpdate = false;
             plr.DummyGravity = false;
             plr.Speed = Vector2.Zero;
             plr.Position = ToWorldspace(Position);
@@ -119,7 +125,7 @@ public class MouseController : Entity
             }
         }
 
-        if ((Input.Jump.Check || MInput.Mouse.CheckLeftButton) && !wasClicking)
+        if ((Input.Jump.Pressed || MInput.Mouse.CheckLeftButton) && !wasClicking)
         {
             wasClicking = true;
             MouseClick.Invoke(this);
@@ -127,8 +133,49 @@ public class MouseController : Entity
         }
         else if (!Input.Jump.Pressed && !MInput.Mouse.CheckLeftButton) wasClicking = false;
 
-            foreach (Ghost nplr in Engine.Scene.Tracker.GetEntities<Ghost>())
-                nplr.Visible = false;
+        if (Input.Dash.Pressed || MInput.Keyboard.Pressed(Keys.E) || MInput.Mouse.WheelDelta < 0)
+        {
+            if (Visible && localVisible && placement != null && placement.holding != null)
+            {
+                if (Input.Grab.Check || MInput.Keyboard.Check(Keys.LeftShift) || MInput.Keyboard.Check(Keys.RightShift))
+                    placement.Flip();
+                else
+                    placement.Rotate(1);
+            }
+        }
+
+        if (MInput.Keyboard.Pressed(Keys.Q) || MInput.Mouse.WheelDelta > 0)
+        {
+            if (Visible && localVisible && placement != null && placement.holding != null)
+            {
+                if (Input.Grab.Check || MInput.Keyboard.Check(Keys.LeftShift) || MInput.Keyboard.Check(Keys.RightShift))
+                    placement.Flip();
+                else
+                    placement.Rotate(-1);
+            }
+        }
+
+        foreach (Ghost nplr in Engine.Scene.Tracker.GetEntities<Ghost>())
+            nplr.Visible = false;
+
+        Camera cam = SceneAs<Level>().Camera;
+
+        if (Position.X >= 1920 - scrollSize)
+        {
+            var speed = Position.X - (1920 - scrollSize);
+            cam.X += (float)Math.Pow(speed, 1.1) * Engine.DeltaTime;
+        } else if (Position.X <= scrollSize)
+        {
+            var speed = scrollSize - Position.X;
+            cam.X -= (float)Math.Pow(speed, 1.1) * Engine.DeltaTime;
+        }
+
+        virtualCursorPos.X = MathHelper.Clamp(virtualCursorPos.X, 0, 1920);
+        virtualCursorPos.Y = MathHelper.Clamp(virtualCursorPos.Y, 0, 1080);
+
+        cam.X = MathHelper.Clamp(cam.X, level.Bounds.Left, level.Bounds.Right - 320);
+        cam.Y = MathHelper.Clamp(cam.Y, level.Bounds.Top, level.Bounds.Bottom - 180);
+        plr.Dead = false;
 
         base.Update();
     }
@@ -158,7 +205,7 @@ public class MouseController : Entity
         base.Removed(scene);
         Player plr = Engine.Scene.Tracker.GetEntity<Player>();
         if (plr != null)
-            SwitchToGameplay(plr);
+            SwitchToGameplay(plr, scene);
         MouseClick -= Click;
     }
 
@@ -167,30 +214,37 @@ public class MouseController : Entity
         base.Removed(scene);
         Player plr = Engine.Scene.Tracker.GetEntity<Player>();
         if (plr != null)
-            SwitchToGameplay(plr);
+            SwitchToGameplay(plr, scene);
         MouseClick -= Click;
     }
 
-    public void SwitchToGameplay(Player plr = null)
+    public void SwitchToGameplay(Player plr = null, Scene scene = null)
     {
-        if (plr == null)
-            plr = Engine.Scene.Tracker.GetEntity<Player>();
+        plr = plr ?? Engine.Scene.Tracker.GetEntity<Player>();
         plr.StateMachine.Locked = false;
         plr.StateMachine.State = Player.StNormal;
         plr.level.CanRetry = true;
         plr.DummyGravity = true;
         plr.Speed = Vector2.Zero;
-        UMHSpawn spawn = Engine.Scene.Tracker.GetEntity<UMHSpawn>();
-        if (spawn != null)
-            plr.Position = spawn.Position;
+        plr.Dead = false;
         plr.Visible = true;
-
-        foreach (Ghost nplr in Engine.Scene.Tracker.GetEntities<Ghost>())
+        plr.Active = true;
+        var clearScene = scene ?? Scene;
+        if (clearScene != null)
         {
-            nplr.Visible = true;
-            nplr.NameTag.Visible = true;
+            clearScene.Tracker.GetEntities<FakeDeadBody>().ForEach(fdb => fdb.RemoveSelf());
+            UMHSpawn spawn = clearScene.Tracker.GetEntity<UMHSpawn>();
+            if (spawn != null)
+                plr.Position = spawn.Position;
+
+            foreach (Ghost nplr in clearScene.Tracker.GetEntities<Ghost>())
+            {
+                nplr.Visible = true;
+                nplr.NameTag.Visible = true;
+            }
         }
 
+        plr.Visible = true;
         this.Visible = false;
         this.Active = false;
     }
